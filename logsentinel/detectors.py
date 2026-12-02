@@ -53,9 +53,12 @@ def detect_ssh(events: list[SshEvent], threshold: int = 5, window_min: int = 5) 
             alerts.append(Alert("high", "ssh_bruteforce", ip,
                                 f"{n} falhas em {window_min} min ({len(ts)} no total)", len(ts)))
             if ip in ok:  # sucesso depois de força bruta = possível comprometimento
-                last = ok[ip][-1]
-                alerts.append(Alert("critical", "ssh_success_after_bruteforce", ip,
-                                    f"Login aceito para '{last.user}' após tentativas de força bruta", 1))
+                first_fail = min(ts)
+                after = [e for e in ok[ip] if e.ts >= first_fail]
+                if after:
+                    last = max(after, key=lambda e: e.ts)
+                    alerts.append(Alert("critical", "ssh_success_after_bruteforce", ip,
+                                        f"Login aceito para '{last.user}' após tentativas de força bruta", 1))
         if len(users[ip]) >= 4:
             alerts.append(Alert("medium", "ssh_user_enumeration", ip,
                                 f"{len(users[ip])} usuários distintos testados: "

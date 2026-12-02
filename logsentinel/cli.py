@@ -16,9 +16,10 @@ COL = {"critical": "\033[1;41m", "high": "\033[1;31m", "medium": "\033[33m", "lo
 HEX = {"critical": "#dc2626", "high": "#f97316", "medium": "#eab308", "low": "#38bdf8"}
 
 
-def read(path: str) -> list[str]:
+def read(path: str):
     with open(path, encoding="utf-8", errors="replace") as f:
-        return f.read().splitlines()
+        for line in f:
+            yield line.rstrip("\r\n")
 
 
 def render_text(alerts: list[Alert], color: bool) -> str:
@@ -37,7 +38,7 @@ def render_text(alerts: list[Alert], color: bool) -> str:
 def render_html(alerts: list[Alert]) -> str:
     rows = "".join(
         f"<tr><td><span style='background:{HEX[a.severity]};padding:2px 8px;border-radius:6px;color:#000'>"
-        f"{a.severity}</span></td><td>{html.escape(a.ip)}</td><td>{a.rule}</td><td>{html.escape(a.detail)}</td></tr>"
+        f"{html.escape(a.severity)}</span></td><td>{html.escape(a.ip)}</td><td>{html.escape(a.rule)}</td><td>{html.escape(a.detail)}</td></tr>"
         for a in alerts)
     return ("<!doctype html><meta charset=utf-8><title>Log Sentinel</title>"
             "<style>body{font:14px system-ui;background:#0b1220;color:#e2e8f0;padding:30px}"
@@ -65,7 +66,8 @@ def main(argv=None) -> int:
         alerts += detect_web(list(parse_web(read(a.web))))
     alerts = sort_alerts(alerts)
     if a.html:
-        open(a.html, "w", encoding="utf-8").write(render_html(alerts))
+        with open(a.html, "w", encoding="utf-8") as f:
+            f.write(render_html(alerts))
     print(json.dumps([asdict(x) for x in alerts], indent=2, ensure_ascii=False) if a.json
           else render_text(alerts, sys.stdout.isatty()))
     return 2 if any(x.severity in ("critical", "high") for x in alerts) else 0
